@@ -1,0 +1,90 @@
+{
+  "completed_nodes": [
+    "ch-linalg.vector-space",
+    "ch-topology.topological-space",
+    "ch-linalg.dual-space",
+    "ch-linalg.problem-dual-basis",
+    "ch-topology.problem-torus",
+    "ch-linalg.proof-dual-dimension",
+    "ch-linalg.dual-basis",
+    "ch-linalg.multilinear",
+    "ch-forms.k-form"
+  ],
+  "notes": {
+    "ch-forms.k-form": [],
+    "ch-linalg.dual-basis": [
+      {
+        "text": "done",
+        "timestamp": "2026-03-11T01:22:16.849Z"
+      }
+    ],
+    "ch-linalg.dual-space": [
+      {
+        "text": "Hello world!\n\n",
+        "timestamp": "2026-03-11T00:29:09.631Z"
+      },
+      {
+        "text": "OK I get the dual space",
+        "timestamp": "2026-03-11T01:19:56.669Z"
+      }
+    ],
+    "ch-linalg.multilinear": [],
+    "ch-linalg.problem-dual-basis": [
+      {
+        "text": "done",
+        "timestamp": "2026-03-11T01:22:00.016Z"
+      }
+    ],
+    "ch-linalg.proof-dual-dimension": [
+      {
+        "text": "done",
+        "timestamp": "2026-03-11T01:22:12.280Z"
+      }
+    ],
+    "ch-linalg.vector-space": [
+      {
+        "text": "Ok I got it",
+        "timestamp": "2026-03-11T00:55:12.215Z"
+      }
+    ],
+    "ch-manifolds.smooth-manifold": [],
+    "ch-topology.homeomorphism": [],
+    "ch-topology.manifold-defn": [],
+    "ch-topology.problem-torus": [
+      {
+        "text": "done",
+        "timestamp": "2026-03-11T01:22:04.251Z"
+      }
+    ],
+    "ch-topology.topological-space": [
+      {
+        "text": "Great",
+        "timestamp": "2026-03-11T01:14:19.601Z"
+      }
+    ]
+  },
+  "unlocked_nodes": [
+    "ch-linalg.linear-map",
+    "ch-linalg.dual-space",
+    "ch-linalg.dual-basis",
+    "ch-linalg.multilinear",
+    "ch-linalg.problem-dual-basis",
+    "ch-linalg.proof-dual-dimension",
+    "ch-topology.homeomorphism",
+    "ch-topology.manifold-defn",
+    "ch-topology.problem-torus",
+    "ch-manifolds.tangent-space",
+    "ch-manifolds.cotangent-bundle",
+    "ch-manifolds.smooth-map",
+    "ch-manifolds.pushforward",
+    "ch-manifolds.problem-tangent-circle",
+    "ch-manifolds.proof-tangent-rn",
+    "ch-forms.wedge-product",
+    "ch-forms.exterior-derivative",
+    "ch-forms.pullback",
+    "ch-forms.oriented-integral",
+    "ch-forms.problem-compute-form",
+    "ch-forms.problem-pullback",
+    "ch-forms.proof-d-squared-zero"
+  ]
+}

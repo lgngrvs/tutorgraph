@@ -1,0 +1,5 @@
+{
+  "trees": [
+    { "id": "example", "title": "Generalized Stokes' Theorem", "manifest": "example/manifest.json" }
+  ]
+}

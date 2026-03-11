@@ -1,0 +1,100 @@
+chapter_id: ch-linalg
+label: "Linear Algebra Foundations"
+layer: 0
+nodes:
+  - id: vector-space
+    type: definition
+    layer: 1
+    label: "Vector Space"
+    locked: false
+    content: |
+      A **vector space** over a field $\mathbb{F}$ is a set $V$ equipped with addition and
+      scalar multiplication satisfying the standard eight axioms (associativity, commutativity,
+      identity, inverses, distributivity).
+    requires: []
+
+  - id: linear-map
+    type: definition
+    layer: 1
+    label: "Linear Map"
+    locked: true
+    content: |
+      A **linear map** $T: V \to W$ between vector spaces satisfies:
+      $$T(u + v) = T(u) + T(v), \quad T(\lambda v) = \lambda T(v).$$
+    requires: [vector-space]
+
+  - id: dual-space
+    type: definition
+    layer: 1
+    label: "Dual Space"
+    locked: true
+    content: |
+      The **dual space** $V^*$ of a vector space $V$ over $\mathbb{F}$ is the set of all
+      linear functionals $\phi: V \to \mathbb{F}$, itself a vector space of the same dimension.
+    requires: [linear-map]
+
+  - id: dual-basis
+    type: theorem
+    layer: 1
+    label: "Dual Basis"
+    locked: true
+    content: |
+      If $\{e_i\}$ is a basis for $V$, its **dual basis** $\{e^i\}$ in $V^*$ is defined by
+      $e^i(e_j) = \delta^i_j$ (Kronecker delta). Every $\phi \in V^*$ expands as
+      $\phi = \phi(e_i)\, e^i$.
+    requires: [dual-space]
+
+  - id: multilinear
+    type: definition
+    layer: 1
+    label: "Multilinear Maps & Tensors"
+    locked: true
+    content: |
+      A map $T: V^k \to \mathbb{F}$ is **$k$-linear** (multilinear) if it is linear in each
+      argument separately. The space of such maps is $T^k(V^*)$. An **alternating** multilinear
+      map changes sign when any two arguments are swapped.
+    requires: [dual-space]
+
+  - id: problem-dual-basis
+    type: problem
+    layer: 2
+    label: "Compute the dual basis"
+    difficulty: 2
+    locked: true
+    content: |
+      Let $\{e_1, e_2\} = \{(1,0),(0,1)\}$ be the standard basis of $\mathbb{R}^2$.
+
+      1. Write down the dual basis $\{e^1, e^2\}$ explicitly as linear functionals.
+      2. Verify $e^i(e_j) = \delta^i_j$.
+      3. Express $\phi(x,y) = 3x - 2y$ in terms of the dual basis.
+    requires: [dual-basis]
+
+  - id: proof-dual-dimension
+    type: proof
+    layer: 2
+    label: "Proof: dim V* = dim V"
+    locked: true
+    content: |
+      Let $\dim V = n$ with basis $\{e_1,\ldots,e_n\}$. Define $e^i$ by $e^i(e_j)=\delta^i_j$
+      and extend linearly. These $n$ functionals are linearly independent (if $\sum c_i e^i = 0$,
+      evaluate at each $e_j$ to get $c_j = 0$) and span $V^*$ (any $\phi$ equals
+      $\sum \phi(e_i) e^i$). Hence $\{e^i\}$ is a basis and $\dim V^* = n$.
+    requires: [dual-basis]
+
+edges:
+  - from: vector-space
+    to: linear-map
+  - from: linear-map
+    to: dual-space
+  - from: dual-space
+    to: dual-basis
+  - from: dual-space
+    to: multilinear
+  - from: dual-basis
+    to: problem-dual-basis
+  - from: dual-basis
+    to: proof-dual-dimension
+
+checkpoints:
+  - after_node: dual-basis
+    problems: [problem-dual-basis]

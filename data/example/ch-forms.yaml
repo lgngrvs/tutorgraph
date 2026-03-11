@@ -1,0 +1,134 @@
+chapter_id: ch-forms
+label: "Differential Forms"
+layer: 0
+nodes:
+  - id: k-form
+    type: definition
+    layer: 1
+    label: "Differential k-Form"
+    locked: true
+    content: |
+      A **differential $k$-form** on a smooth manifold $M$ is a smooth section of
+      $\Lambda^k(T^*M)$: at each $p$ it assigns an alternating $k$-linear map
+      $T_pM \times \cdots \times T_pM \to \mathbb{R}$.
+
+      In local coordinates: $\omega = \sum_{i_1 < \cdots < i_k} \omega_{i_1\cdots i_k}\,
+      dx^{i_1} \wedge \cdots \wedge dx^{i_k}$.
+    requires: []
+
+  - id: wedge-product
+    type: definition
+    layer: 1
+    label: "Wedge Product"
+    locked: true
+    content: |
+      The **wedge product** $\alpha \wedge \beta$ of a $p$-form $\alpha$ and $q$-form $\beta$
+      is the alternating $(p+q)$-form given by antisymmetrized tensor product:
+      $$(\alpha \wedge \beta)(v_1,\ldots,v_{p+q}) = \frac{1}{p!\,q!}\sum_{\sigma \in S_{p+q}}
+      \operatorname{sgn}(\sigma)\,\alpha(v_{\sigma(1)},\ldots)\,\beta(\ldots,v_{\sigma(p+q)}).$$
+      Key property: $\alpha \wedge \beta = (-1)^{pq}\,\beta \wedge \alpha$.
+    requires: [k-form]
+
+  - id: exterior-derivative
+    type: definition
+    layer: 1
+    label: "Exterior Derivative"
+    locked: true
+    content: |
+      The **exterior derivative** $d: \Omega^k(M) \to \Omega^{k+1}(M)$ is the unique operator
+      satisfying:
+      1. $df$ is the 1-form differential for $f \in C^\infty$,
+      2. $d(\alpha \wedge \beta) = d\alpha \wedge \beta + (-1)^k \alpha \wedge d\beta$,
+      3. $d^2 = 0$.
+
+      Locally: $d\omega = \sum_{i_1<\cdots<i_k} \sum_j \frac{\partial \omega_{I}}{\partial x^j}
+      dx^j \wedge dx^I$.
+    requires: [wedge-product]
+
+  - id: pullback
+    type: definition
+    layer: 1
+    label: "Pullback of Forms"
+    locked: true
+    content: |
+      For $F: M \to N$ smooth and $\omega \in \Omega^k(N)$, the **pullback** $F^*\omega \in \Omega^k(M)$
+      is defined by
+      $$(F^*\omega)_p(v_1,\ldots,v_k) = \omega_{F(p)}(dF_p\,v_1,\ldots,dF_p\,v_k).$$
+      Key: $F^*(d\omega) = d(F^*\omega)$ — pullback commutes with $d$.
+    requires: [k-form, exterior-derivative]
+
+  - id: oriented-integral
+    type: definition
+    layer: 1
+    label: "Integration of Forms"
+    locked: true
+    content: |
+      On an oriented $n$-manifold, a compactly supported $n$-form $\omega$ integrates as:
+      $$\int_M \omega = \sum_\alpha \int_{\mathbb{R}^n} (\varphi_\alpha^{-1})^*(\rho_\alpha \omega),$$
+      where $\{\rho_\alpha\}$ is a partition of unity. The result is independent of atlas choice.
+    requires: [k-form, pullback]
+
+  - id: problem-compute-form
+    type: problem
+    layer: 2
+    label: "Exterior derivative in ℝ³"
+    difficulty: 2
+    locked: true
+    content: |
+      In $\mathbb{R}^3$ with coordinates $(x,y,z)$, let $\omega = xy\,dx \wedge dy + z\,dy \wedge dz$.
+
+      1. Compute $d\omega$.
+      2. Show that $d^2\omega = 0$ by direct computation.
+      3. Is $\omega$ closed? Exact? (Hint: consider whether $\mathbb{R}^3$ is simply connected.)
+    requires: [exterior-derivative]
+
+  - id: problem-pullback
+    type: problem
+    layer: 2
+    label: "Compute a pullback"
+    difficulty: 3
+    locked: true
+    content: |
+      Let $F: \mathbb{R}^2 \to \mathbb{R}^3$ be $F(u,v) = (u, v, u^2 - v^2)$ and
+      $\omega = x\,dy \wedge dz$.
+
+      Compute $F^*\omega$ and express it as a 2-form in $(u,v)$.
+    requires: [pullback]
+
+  - id: proof-d-squared-zero
+    type: proof
+    layer: 2
+    label: "Proof: d² = 0"
+    locked: true
+    content: |
+      For $f \in C^\infty(M)$: $d^2 f = d\!\left(\sum_i \partial_i f\,dx^i\right) =
+      \sum_{i,j}\partial_j\partial_i f\,dx^j \wedge dx^i$.
+      Since $\partial_j\partial_i f = \partial_i\partial_j f$ (Schwarz) and
+      $dx^j \wedge dx^i = -dx^i \wedge dx^j$, paired terms cancel. Extend by the Leibniz rule.
+    requires: [exterior-derivative]
+
+edges:
+  - from: k-form
+    to: wedge-product
+  - from: wedge-product
+    to: exterior-derivative
+  - from: k-form
+    to: pullback
+  - from: exterior-derivative
+    to: pullback
+  - from: k-form
+    to: oriented-integral
+  - from: pullback
+    to: oriented-integral
+  - from: exterior-derivative
+    to: problem-compute-form
+  - from: pullback
+    to: problem-pullback
+  - from: exterior-derivative
+    to: proof-d-squared-zero
+
+checkpoints:
+  - after_node: exterior-derivative
+    problems: [problem-compute-form]
+  - after_node: pullback
+    problems: [problem-pullback]

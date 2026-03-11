@@ -1,0 +1,110 @@
+chapter_id: ch-manifolds
+label: "Smooth Manifolds"
+layer: 0
+nodes:
+  - id: smooth-manifold
+    type: definition
+    layer: 1
+    label: "Smooth Manifold"
+    locked: true
+    content: |
+      A **smooth manifold** is a topological manifold $M$ with a **smooth atlas**: an atlas
+      $\{(U_\alpha, \varphi_\alpha)\}$ where all transition maps
+      $\varphi_\beta \circ \varphi_\alpha^{-1}$ are $C^\infty$.
+    requires: []
+
+  - id: tangent-space
+    type: definition
+    layer: 1
+    label: "Tangent Space"
+    locked: true
+    content: |
+      The **tangent space** $T_pM$ at $p \in M$ is the vector space of **derivations** on
+      $C^\infty(M)$ at $p$: linear maps $v: C^\infty \to \mathbb{R}$ satisfying
+      $v(fg) = v(f)g(p) + f(p)v(g)$.
+
+      In local coordinates $(x^i)$, the basis is $\{\partial/\partial x^i|_p\}$.
+    requires: [smooth-manifold]
+
+  - id: cotangent-bundle
+    type: definition
+    layer: 1
+    label: "Cotangent Bundle"
+    locked: true
+    content: |
+      The **cotangent bundle** $T^*M = \bigsqcup_{p \in M} T_p^*M$ packages all dual tangent
+      spaces into a smooth $2n$-dimensional manifold.
+
+      The dual basis $\{dx^i|_p\}$ to $\{\partial/\partial x^i|_p\}$ is the standard local
+      frame for $T^*M$.
+    requires: [tangent-space]
+
+  - id: smooth-map
+    type: definition
+    layer: 1
+    label: "Smooth Maps & Diffeomorphism"
+    locked: true
+    content: |
+      A map $F: M \to N$ between smooth manifolds is **smooth** if $\psi \circ F \circ \varphi^{-1}$
+      is $C^\infty$ for all charts $(\varphi, U)$ on $M$ and $(\psi, V)$ on $N$.
+
+      A **diffeomorphism** is a bijective smooth map with smooth inverse.
+    requires: [smooth-manifold]
+
+  - id: pushforward
+    type: definition
+    layer: 1
+    label: "Pushforward (Differential)"
+    locked: true
+    content: |
+      For $F: M \to N$ smooth, the **pushforward** $dF_p: T_pM \to T_{F(p)}N$ is defined by
+      $(dF_p \cdot v)(f) = v(f \circ F)$.
+
+      In local coordinates: $dF_p$ is represented by the Jacobian matrix $\partial F^i/\partial x^j$.
+    requires: [tangent-space, smooth-map]
+
+  - id: problem-tangent-circle
+    type: problem
+    layer: 2
+    label: "Tangent space of S¹"
+    difficulty: 1
+    locked: true
+    content: |
+      Let $M = S^1 \subset \mathbb{R}^2$ and $p = (1,0)$.
+
+      1. Describe $T_pS^1$ geometrically and as a vector space.
+      2. Using the chart $\varphi(\cos\theta,\sin\theta) = \theta$ near $p$, what is the basis vector
+         $\partial/\partial\theta|_p$ as a tangent vector to $\mathbb{R}^2$?
+    requires: [tangent-space]
+
+  - id: proof-tangent-rn
+    type: proof
+    layer: 2
+    label: "T_p(ℝⁿ) ≅ ℝⁿ"
+    locked: true
+    content: |
+      For $M = \mathbb{R}^n$ with global chart $\text{id}$, a derivation $v$ at $p$ acts by
+      $v(f) = \sum_i a^i \partial f/\partial x^i|_p$ for some $(a^i) \in \mathbb{R}^n$.
+      Conversely every such expression is a derivation. This gives a linear isomorphism
+      $T_p\mathbb{R}^n \cong \mathbb{R}^n$.
+    requires: [tangent-space]
+
+edges:
+  - from: smooth-manifold
+    to: tangent-space
+  - from: smooth-manifold
+    to: smooth-map
+  - from: tangent-space
+    to: cotangent-bundle
+  - from: tangent-space
+    to: pushforward
+  - from: smooth-map
+    to: pushforward
+  - from: tangent-space
+    to: problem-tangent-circle
+  - from: tangent-space
+    to: proof-tangent-rn
+
+checkpoints:
+  - after_node: tangent-space
+    problems: [problem-tangent-circle]

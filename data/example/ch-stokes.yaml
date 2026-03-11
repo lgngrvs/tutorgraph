@@ -1,0 +1,115 @@
+chapter_id: ch-stokes
+label: "Stokes' Theorem"
+layer: 0
+nodes:
+  - id: manifold-boundary
+    type: definition
+    layer: 1
+    label: "Manifold with Boundary"
+    locked: true
+    content: |
+      An $n$-dimensional **manifold with boundary** is modeled locally on either $\mathbb{R}^n$
+      (interior points) or $\mathbb{H}^n = \{x \in \mathbb{R}^n : x^n \geq 0\}$ (boundary points).
+
+      The **boundary** $\partial M$ is itself an $(n-1)$-manifold (without boundary).
+    requires: []
+
+  - id: induced-orientation
+    type: definition
+    layer: 1
+    label: "Induced Orientation on ∂M"
+    locked: true
+    content: |
+      If $M$ is oriented, $\partial M$ inherits the **induced orientation**: at a boundary
+      point, choose an outward-pointing normal $\nu$; then $(v_1,\ldots,v_{n-1})$ is positively
+      oriented on $\partial M$ iff $(\nu, v_1,\ldots,v_{n-1})$ is positively oriented on $M$.
+    requires: [manifold-boundary]
+
+  - id: stokes-theorem
+    type: theorem
+    layer: 1
+    label: "Generalized Stokes' Theorem"
+    locked: true
+    content: |
+      Let $M$ be a compact oriented smooth $n$-manifold with boundary, and let
+      $\omega \in \Omega^{n-1}(M)$. Then:
+      $$\boxed{\int_M d\omega = \int_{\partial M} \omega}$$
+      where $\partial M$ carries the induced orientation.
+    requires: [manifold-boundary, induced-orientation]
+
+  - id: classical-forms
+    type: note
+    layer: 1
+    label: "Classical Special Cases"
+    locked: true
+    content: |
+      The Generalized Stokes' Theorem unifies classical theorems:
+      - **Fundamental Theorem of Calculus:** $M = [a,b]$, $\omega = f$
+        $\Rightarrow \int_a^b f'\,dx = f(b) - f(a)$.
+      - **Green's Theorem:** $M \subset \mathbb{R}^2$, $\omega = P\,dx + Q\,dy$.
+      - **Divergence Theorem:** $M \subset \mathbb{R}^3$, $\omega = \mathbf{F}\cdot d\mathbf{A}$.
+      - **Stokes' Theorem (classical):** $M$ a surface in $\mathbb{R}^3$, $\omega = \mathbf{F}\cdot d\mathbf{l}$.
+    requires: [stokes-theorem]
+
+  - id: problem-greens
+    type: problem
+    layer: 2
+    label: "Derive Green's Theorem"
+    difficulty: 3
+    locked: true
+    content: |
+      Let $M$ be a compact region in $\mathbb{R}^2$ with smooth boundary, and
+      $\omega = P\,dx + Q\,dy$ a 1-form.
+
+      1. Compute $d\omega$.
+      2. Apply the Generalized Stokes' Theorem to recover Green's Theorem:
+         $$\oint_{\partial M} P\,dx + Q\,dy = \iint_M \left(\frac{\partial Q}{\partial x} - \frac{\partial P}{\partial y}\right)dx\,dy.$$
+    requires: [stokes-theorem]
+
+  - id: problem-poincare
+    type: problem
+    layer: 2
+    label: "Poincaré Lemma (special case)"
+    difficulty: 4
+    locked: true
+    content: |
+      A form $\omega$ is **closed** if $d\omega = 0$ and **exact** if $\omega = d\eta$ for some $\eta$.
+      Every exact form is closed. The converse holds on contractible domains (Poincaré Lemma).
+
+      Using Stokes' Theorem, show that if $\omega$ is exact and $M$ is a closed manifold
+      (compact, no boundary), then $\int_M \omega = 0$.
+    requires: [stokes-theorem]
+
+  - id: proof-stokes-local
+    type: proof
+    layer: 2
+    label: "Proof sketch (local case)"
+    locked: true
+    content: |
+      **Step 1.** Reduce to $M = [0,1]^n$ via partition of unity.
+
+      **Step 2.** For $M = [0,1]^n$ and $\omega = f\,dx^1\wedge\cdots\wedge\widehat{dx^i}\wedge\cdots\wedge dx^n$:
+      $$d\omega = \frac{\partial f}{\partial x^i}dx^i \wedge \cdots, \quad
+      \int_M d\omega = \int_0^1\!\cdots \int_0^1 \frac{\partial f}{\partial x^i}dx^i\,\prod_{j\neq i}dx^j.$$
+
+      **Step 3.** By the one-variable FTC, the inner integral gives $f|_{x^i=1} - f|_{x^i=0}$,
+      which is exactly the boundary integral $\int_{\partial M}\omega$ with induced orientation.
+    requires: [stokes-theorem]
+
+edges:
+  - from: manifold-boundary
+    to: induced-orientation
+  - from: induced-orientation
+    to: stokes-theorem
+  - from: stokes-theorem
+    to: classical-forms
+  - from: stokes-theorem
+    to: problem-greens
+  - from: stokes-theorem
+    to: problem-poincare
+  - from: stokes-theorem
+    to: proof-stokes-local
+
+checkpoints:
+  - after_node: stokes-theorem
+    problems: [problem-greens, problem-poincare]

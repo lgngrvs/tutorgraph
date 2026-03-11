@@ -1,0 +1,62 @@
+chapter_id: ch-topology
+label: "Point-Set Topology"
+layer: 0
+nodes:
+  - id: topological-space
+    type: definition
+    layer: 1
+    label: "Topological Space"
+    locked: false
+    content: |
+      A **topological space** $(X, \mathcal{T})$ is a set $X$ with a collection $\mathcal{T}$
+      of subsets (the **open sets**) satisfying: $\emptyset, X \in \mathcal{T}$; arbitrary unions
+      of open sets are open; finite intersections of open sets are open.
+    requires: []
+
+  - id: homeomorphism
+    type: definition
+    layer: 1
+    label: "Homeomorphism"
+    locked: true
+    content: |
+      A **homeomorphism** $f: X \to Y$ is a bijection that is continuous with continuous inverse.
+      Homeomorphic spaces are topologically identical.
+    requires: [topological-space]
+
+  - id: manifold-defn
+    type: definition
+    layer: 1
+    label: "Topological Manifold"
+    locked: true
+    content: |
+      An $n$-dimensional **topological manifold** is a Hausdorff, second-countable topological
+      space $M$ where every point has a neighborhood homeomorphic to $\mathbb{R}^n$.
+
+      A **chart** $(U, \varphi)$ is such a pair; an **atlas** is a collection of charts covering $M$.
+    requires: [homeomorphism]
+
+  - id: problem-torus
+    type: problem
+    layer: 2
+    label: "The torus as a manifold"
+    difficulty: 2
+    locked: true
+    content: |
+      The torus $\mathbb{T}^2 = S^1 \times S^1$ (product of two circles).
+
+      1. Show $\mathbb{T}^2$ is a 2-manifold by constructing charts near a point.
+      2. How many charts are needed for an atlas?
+      3. Is $\mathbb{T}^2$ homeomorphic to $S^2$? Justify briefly.
+    requires: [manifold-defn]
+
+edges:
+  - from: topological-space
+    to: homeomorphism
+  - from: homeomorphism
+    to: manifold-defn
+  - from: manifold-defn
+    to: problem-torus
+
+checkpoints:
+  - after_node: manifold-defn
+    problems: [problem-torus]

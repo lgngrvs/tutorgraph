@@ -1,0 +1,19 @@
+{
+  "title": "Generalized Stokes' Theorem",
+  "target_node": "ch-stokes.stokes-theorem",
+  "chapters": [
+    { "id": "ch-linalg",    "label": "Linear Algebra",    "file": "ch-linalg.yaml" },
+    { "id": "ch-topology",  "label": "Point-Set Topology", "file": "ch-topology.yaml" },
+    { "id": "ch-manifolds", "label": "Smooth Manifolds",   "file": "ch-manifolds.yaml" },
+    { "id": "ch-forms",     "label": "Differential Forms", "file": "ch-forms.yaml" },
+    { "id": "ch-stokes",    "label": "Stokes' Theorem",    "file": "ch-stokes.yaml" }
+  ],
+  "inter_chapter_edges": [
+    { "from": "ch-linalg.dual-space",         "to": "ch-manifolds.cotangent-bundle",   "label": "prerequisite" },
+    { "from": "ch-linalg.multilinear",        "to": "ch-forms.k-form",                 "label": "prerequisite" },
+    { "from": "ch-topology.manifold-defn",    "to": "ch-manifolds.smooth-manifold",    "label": "prerequisite" },
+    { "from": "ch-manifolds.tangent-space",   "to": "ch-forms.pullback",               "label": "prerequisite" },
+    { "from": "ch-forms.exterior-derivative", "to": "ch-stokes.stokes-theorem",        "label": "prerequisite" },
+    { "from": "ch-forms.oriented-integral",   "to": "ch-stokes.stokes-theorem",        "label": "prerequisite" }
+  ]
+}
