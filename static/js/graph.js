@@ -64,9 +64,6 @@ const GRAPH = (() => {
   // ── Two-phase layout ──────────────────────────────────────────────
   // Phase 1: dagre sets global vertical ordering (prerequisites below target),
   //          respecting inter-chapter edges.
-  // Phase 2: per-chapter cose refines from dagre positions with repulsion +
-  //          attraction, but only within each chapter so nodes never cross
-  //          chapter boundaries.
   function runLayout() {
     // Phase 1 — dagre for directional skeleton
     cy.layout({
@@ -80,31 +77,100 @@ const GRAPH = (() => {
       animate: false,
       fit: false,
     }).run();
+  }
 
-    // Phase 2 — per-chapter cose so physics stays within chapter boundaries
-    const chapterIds = new Set(
-      cy.nodes().map(n => n.data('chapterId')).filter(id => id != null)
-    );
-    for (const chId of chapterIds) {
-      const chNodes = cy.nodes().filter(n => n.data('chapterId') === chId);
-      if (chNodes.length < 2) continue;
-      chNodes.layout({
-        name: 'cose',
-        randomize: false,
-        animate: false,
-        fit: false,
-        nodeRepulsion: () => 7000,
-        nodeOverlap: 12,
-        idealEdgeLength: () => 80,
-        edgeElasticity: () => 150,
-        gravity: 2.5,        // stronger gravity keeps chapter nodes clustered
-        gravityRange: 2.0,
-        numIter: 200,
-        initialTemp: 150,
-        coolingFactor: 0.97,
-        minTemp: 1.0,
-        nodeDimensionsIncludeLabels: true,
-      }).run();
+  // ── Node ordering within chapters ────────────────────────────────
+  // Packs each chapter's nodes into dependency levels so that dependents appear
+  // above prerequisites (matching the chapter stacking convention).
+  function orderNodesWithinChapters(manifest) {
+    const GAP_X = 56;
+    const GAP_Y = 70;
+
+    for (const chMeta of manifest.chapters || []) {
+      const chId = chMeta.id;
+      const nodes = cy.nodes().filter(n => n.data('chapterId') === chId);
+      if (nodes.length < 2) continue;
+
+      const nodeIds = new Set(nodes.map(n => n.id()));
+      const adj = new Map();
+      const indeg = new Map();
+      nodeIds.forEach(id => { adj.set(id, new Set()); indeg.set(id, 0); });
+
+      // Only use intra-chapter edges for per-chapter ordering.
+      cy.edges('.intra').forEach(e => {
+        const s = e.data('source');
+        const t = e.data('target');
+        if (!nodeIds.has(s) || !nodeIds.has(t)) return;
+        if (adj.get(s).has(t)) return;
+        adj.get(s).add(t);
+        indeg.set(t, (indeg.get(t) || 0) + 1);
+      });
+
+      // Kahn topo + longest-path levels.
+      const level = new Map([...nodeIds].map(id => [id, 0]));
+      const q = [];
+      for (const id of nodeIds) if ((indeg.get(id) || 0) === 0) q.push(id);
+      const topo = [];
+      while (q.length) {
+        const u = q.shift();
+        topo.push(u);
+        for (const v of adj.get(u) || []) {
+          level.set(v, Math.max(level.get(v) || 0, (level.get(u) || 0) + 1));
+          indeg.set(v, (indeg.get(v) || 0) - 1);
+          if ((indeg.get(v) || 0) === 0) q.push(v);
+        }
+      }
+      if (topo.length !== nodeIds.size) continue; // cycle; keep dagre positions
+
+      const maxLevel = Math.max(...[...nodeIds].map(id => level.get(id) || 0), 0);
+      const byLevel = new Map();
+      for (const id of nodeIds) {
+        const l = level.get(id) || 0;
+        if (!byLevel.has(l)) byLevel.set(l, []);
+        byLevel.get(l).push(id);
+      }
+
+      // Anchor: keep the chapter's center roughly where dagre put it.
+      const anchorBb = nodes.boundingBox({ includeLabels: true });
+      const anchorCenter = { x: (anchorBb.x1 + anchorBb.x2) / 2, y: (anchorBb.y1 + anchorBb.y2) / 2 };
+
+      // Place from maxLevel (most-dependent) at top to 0 (prereqs) at bottom.
+      const placements = [];
+      let cursorY = 0;
+      for (let l = maxLevel; l >= 0; l--) {
+        const ids = (byLevel.get(l) || []).slice().sort();
+        if (!ids.length) continue;
+
+        const items = ids.map(id => {
+          const n = cy.$id(id);
+          return { id, n, w: n.outerWidth(), h: n.outerHeight() };
+        });
+        const lineH = Math.max(...items.map(it => it.h), 34);
+        const lineW = items.reduce((sum, it) => sum + it.w, 0) + GAP_X * Math.max(0, items.length - 1);
+
+        let cursorX = -lineW / 2;
+        for (const it of items) {
+          placements.push({
+            id: it.id,
+            x: cursorX + it.w / 2,
+            y: cursorY + lineH / 2,
+          });
+          cursorX += it.w + GAP_X;
+        }
+        cursorY += lineH + GAP_Y;
+      }
+
+      // Translate placement bbox to the anchor center.
+      const xs = placements.map(p => p.x);
+      const ys = placements.map(p => p.y);
+      const dx = anchorCenter.x - ((Math.min(...xs) + Math.max(...xs)) / 2);
+      const dy = anchorCenter.y - ((Math.min(...ys) + Math.max(...ys)) / 2);
+
+      cy.batch(() => {
+        for (const p of placements) {
+          cy.$id(p.id).position({ x: p.x + dx, y: p.y + dy });
+        }
+      });
     }
   }
 
@@ -326,10 +392,39 @@ const GRAPH = (() => {
 
     // Keep chapter boxes strong in overview, but lighter when showing edges/nodes
     // so edges remain readable through the region fill.
-    cy.nodes('node.region').style({
-      'background-color': lod === 0 ? 'rgba(8, 15, 40, 0.44)' : 'rgba(8, 15, 40, 0.14)',
-      'border-color':     lod === 0 ? 'rgba(55, 110, 210, 0.20)' : 'rgba(55, 110, 210, 0.26)',
-    });
+    cy.nodes('node.region').style(lod === 0
+      ? {
+          'background-color': 'rgba(8, 15, 40, 0.44)',
+          'border-color': 'rgba(55, 110, 210, 0.20)',
+          'font-size': 22,
+          'font-weight': 750,
+          'color': '#7ba4f5',
+          'text-valign': 'center',
+          'text-halign': 'center',
+          'text-margin-y': 0,
+          'text-wrap': 'wrap',
+          'text-max-width': '260px',
+          'text-background-opacity': 0,
+          'text-outline-color': '#090d1e',
+          'text-outline-width': 2,
+          'min-zoomed-font-size': 10,
+        }
+      : {
+          'background-color': 'rgba(8, 15, 40, 0.14)',
+          'border-color': 'rgba(55, 110, 210, 0.26)',
+          'font-size': 9.5,
+          'font-weight': 600,
+          'color': '#3d6bb5',
+          'text-valign': 'top',
+          'text-halign': 'center',
+          'text-margin-y': 14,
+          'text-wrap': 'none',
+          'text-max-width': '9999px',
+          'text-background-opacity': 1,
+          'text-outline-width': 0,
+          'min-zoomed-font-size': 0,
+        }
+    );
 
     cy.edges('.backdrop-edge').style('display', lod === 0 ? 'element' : 'none');
     cy.edges(':not(.backdrop-edge)').forEach(e => {
@@ -486,6 +581,7 @@ const GRAPH = (() => {
     });
 
     runLayout();
+    orderNodesWithinChapters(manifest);
     const packedChapters = separateChapters(manifest);
     applyUserData(userData);
     addBackdrops(manifest, chapters, packedChapters);
@@ -527,7 +623,8 @@ const GRAPH = (() => {
           'height': 'label',
           'min-width': '90px',
           'min-height': '34px',
-          'z-index': 2,   // concept nodes above edges and backdrops
+          'z-index-compare': 'manual',
+          'z-index': 3,   // concept nodes above edges and backdrops
         },
       },
       ...Object.entries(TYPE_COLORS).map(([type, c]) => ({
@@ -554,7 +651,8 @@ const GRAPH = (() => {
           'text-background-padding': '4px',
           'text-background-shape': 'roundrectangle',
           'shape': 'roundrectangle',
-          'z-index': 0,   // behind edges and concept nodes (edges are always under nodes, so keep fill translucent)
+          'z-index-compare': 'manual',
+          'z-index': 0,   // behind edges and concept nodes
           'events': 'yes',
         },
       },
@@ -571,7 +669,8 @@ const GRAPH = (() => {
           'target-arrow-shape': 'triangle',
           'curve-style': 'bezier',
           'opacity': 0.9,
-          'z-index': 1,   // above backdrops, below concept nodes
+          'z-index-compare': 'manual',
+          'z-index': 2,   // above backdrops, below concept nodes
         },
       },
       {
@@ -582,7 +681,8 @@ const GRAPH = (() => {
           'target-arrow-color': '#263550',
           'width': 1.5,
           'opacity': 0.7,
-          'z-index': 1,
+          'z-index-compare': 'manual',
+          'z-index': 2,
         },
       },
       {
@@ -594,6 +694,7 @@ const GRAPH = (() => {
           'target-arrow-shape': 'triangle',
           'line-style': 'dashed',
           'curve-style': 'bezier',
+          'z-index-compare': 'manual',
           'z-index': 1,
         },
       },
