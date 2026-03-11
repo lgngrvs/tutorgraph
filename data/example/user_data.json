@@ -1,67 +1,61 @@
 {
   "completed_nodes": [
-    "ch-linalg.vector-space",
-    "ch-topology.topological-space",
-    "ch-linalg.dual-space",
-    "ch-linalg.problem-dual-basis",
-    "ch-topology.problem-torus",
-    "ch-linalg.proof-dual-dimension",
-    "ch-linalg.dual-basis",
     "ch-linalg.multilinear",
-    "ch-forms.k-form"
+    "ch-forms.k-form",
+    "ch-linalg.vector-space",
+    "ch-linalg.linear-map",
+    "ch-linalg.dual-space"
   ],
   "notes": {
-    "ch-forms.k-form": [],
-    "ch-linalg.dual-basis": [
+    "ch-forms.exterior-derivative": [],
+    "ch-forms.k-form": [
       {
-        "text": "done",
-        "timestamp": "2026-03-11T01:22:16.849Z"
+        "text": "asefsf",
+        "timestamp": "2026-03-11T03:30:11.391Z"
       }
     ],
+    "ch-forms.oriented-integral": [],
+    "ch-forms.wedge-product": [],
+    "ch-linalg.dual-basis": [],
     "ch-linalg.dual-space": [
       {
-        "text": "Hello world!\n\n",
-        "timestamp": "2026-03-11T00:29:09.631Z"
-      },
-      {
-        "text": "OK I get the dual space",
-        "timestamp": "2026-03-11T01:19:56.669Z"
+        "text": "Gerat",
+        "timestamp": "2026-03-11T03:25:04.880Z"
       }
     ],
-    "ch-linalg.multilinear": [],
-    "ch-linalg.problem-dual-basis": [
+    "ch-linalg.linear-map": [
       {
-        "text": "done",
-        "timestamp": "2026-03-11T01:22:00.016Z"
+        "text": "jygjyg",
+        "timestamp": "2026-03-11T03:22:58.898Z"
       }
     ],
-    "ch-linalg.proof-dual-dimension": [
+    "ch-linalg.multilinear": [
       {
-        "text": "done",
-        "timestamp": "2026-03-11T01:22:12.280Z"
+        "text": "setset",
+        "timestamp": "2026-03-11T03:30:05.476Z"
       }
     ],
+    "ch-linalg.problem-dual-basis": [],
+    "ch-linalg.proof-dual-dimension": [],
     "ch-linalg.vector-space": [
       {
-        "text": "Ok I got it",
-        "timestamp": "2026-03-11T00:55:12.215Z"
+        "text": "got it",
+        "timestamp": "2026-03-11T03:21:13.185Z"
       }
     ],
     "ch-manifolds.smooth-manifold": [],
-    "ch-topology.homeomorphism": [],
-    "ch-topology.manifold-defn": [],
-    "ch-topology.problem-torus": [
+    "ch-stokes.induced-orientation": [],
+    "ch-stokes.manifold-boundary": [],
+    "ch-stokes.problem-greens": [
       {
-        "text": "done",
-        "timestamp": "2026-03-11T01:22:04.251Z"
+        "text": "asefs",
+        "timestamp": "2026-03-11T03:06:34.059Z"
       }
     ],
-    "ch-topology.topological-space": [
-      {
-        "text": "Great",
-        "timestamp": "2026-03-11T01:14:19.601Z"
-      }
-    ]
+    "ch-topology.homeomorphism": [],
+    "ch-topology.manifold-defn": [],
+    "ch-topology.problem-torus": [],
+    "ch-topology.topological-space": []
   },
   "unlocked_nodes": [
     "ch-linalg.linear-map",

@@ -24,13 +24,15 @@ const GRAPH = (() => {
 
       for (const node of ch.nodes || []) {
         const fullId = `${chMeta.id}.${node.id}`;
+        const gated = node.locked ?? true;
         elements.push({
           data: {
             id: fullId,
             label: node.label || node.id,
             type: node.type || 'note',
             layer: node.layer ?? 1,
-            locked: node.locked ?? true,
+            gated,
+            locked: gated,
             difficulty: node.difficulty ?? null,
             content: node.content || '',
             requires: (node.requires || []).map(r =>
@@ -426,8 +428,9 @@ const GRAPH = (() => {
         }
     );
 
+    // Show chapter-to-chapter arrows only in Overview.
     cy.edges('.backdrop-edge').style('display', lod === 0 ? 'element' : 'none');
-    cy.edges(':not(.backdrop-edge)').forEach(e => {
+    cy.edges().filter(e => !e.hasClass('backdrop-edge')).forEach(e => {
       const s = cy.$id(e.data('source'));
       const t = cy.$id(e.data('target'));
       e.style('display',
@@ -438,7 +441,9 @@ const GRAPH = (() => {
 
   // ── Animated fit helper (always stops previous animation first) ──
   function animateFit(eles, padding, duration) {
-    cy.stop(true, true); // clear queue, jump to end of current animation
+    // Clear any queued animations, but don't jump to their end-state (that can
+    // cause a visible "blink" when starting a new fit immediately after).
+    cy.stop(true, false);
     cy.animate(
       { fit: { eles, padding: padding ?? 60 } },
       { duration: duration ?? 340, easing: 'ease-in-out', queue: false }
@@ -499,50 +504,108 @@ const GRAPH = (() => {
   }
 
   // ── User data ─────────────────────────────────────────────────────
-  function applyUserData(userData) {
+  function computeAllRequires() {
     if (!cy) return;
-    const unlocked  = new Set(userData.unlocked_nodes  || []);
-    const completed = new Set(userData.completed_nodes || []);
-    cy.nodes().forEach(node => {
-      const id = node.id();
-      if (node.data('locked') && unlocked.has(id)) {
-        node.data('locked', false);
-        node.removeClass('locked');
+    const incoming = new Map(); // targetId -> Set(sourceId)
+    cy.edges().filter(e => !e.hasClass('backdrop-edge')).forEach(e => {
+      const src = e.data('source');
+      const tgt = e.data('target');
+      if (!src || !tgt) return;
+      if (cy.$id(tgt).empty()) return;
+      if (!incoming.has(tgt)) incoming.set(tgt, new Set());
+      incoming.get(tgt).add(src);
+    });
+
+    // Chapter-level prereqs: if a chapter has any inter-chapter edges coming in,
+    // treat those sources as prerequisites for "root" nodes in that chapter.
+    const chapterPrereqs = new Map(); // chapterId -> Set(nodeId)
+    const getChapterId = (id) => (typeof id === 'string' ? id.split('.')[0] : null);
+    cy.edges('.inter').forEach(e => {
+      const src = e.data('source');
+      const tgt = e.data('target');
+      const tgtCh = getChapterId(tgt);
+      if (!tgtCh) return;
+      if (!chapterPrereqs.has(tgtCh)) chapterPrereqs.set(tgtCh, new Set());
+      chapterPrereqs.get(tgtCh).add(src);
+    });
+
+    cy.nodes(':not(.region)').forEach(node => {
+      const explicit = node.data('requires') || [];
+      const inferred = [...(incoming.get(node.id()) || [])];
+      let all = [...new Set([...explicit, ...inferred])];
+
+      // If this is a "root" node (no explicit/inferred prereqs) but its chapter
+      // has incoming inter-chapter prerequisites, apply them here.
+      if (all.length === 0) {
+        const chId = node.data('chapterId');
+        const chReq = chId ? [...(chapterPrereqs.get(chId) || [])] : [];
+        if (chReq.length) all = chReq;
       }
-      if (completed.has(id)) node.addClass('completed');
+
+      node.data('allRequires', all);
     });
   }
 
-  function setCompleted(nodeId, isComplete) {
-    const n = cy?.$id(nodeId);
-    if (n) { if (isComplete) n.addClass('completed'); else n.removeClass('completed'); }
-  }
-
-  function tryUnlockDependents(userData) {
+  function recomputeLocks(userData) {
     if (!cy) return;
-    const satisfied = new Set([
-      ...(userData.unlocked_nodes  || []),
-      ...(userData.completed_nodes || []),
-    ]);
-    cy.nodes().forEach(n => { if (!n.data('locked')) satisfied.add(n.id()); });
+    const completedRaw = userData?.completed_nodes || [];
+    const notes = userData?.notes || {};
+    const hasNote = (id) => {
+      const raw = notes?.[id];
+      if (!raw) return false;
+      if (Array.isArray(raw)) return raw.some(n => (n?.text || '').trim().length > 0);
+      if (raw.text) return (raw.text || '').trim().length > 0;
+      return false;
+    };
+    // Only count a node as "done" if it has at least one note, matching the UI rule.
+    const userCompleted = new Set(completedRaw.filter(id => hasNote(id)));
 
+    // Effective completion: only counts as "done" if its prerequisites are
+    // also effectively done. This prevents invalid completions from unlocking
+    // downstream nodes (and lets us render such nodes as still locked).
+    const effective = new Set();
     let changed = true;
     while (changed) {
       changed = false;
-      cy.nodes().forEach(node => {
-        if (!node.data('locked')) return;
-        const req = node.data('requires') || [];
-        if (req.length > 0 && req.every(r => satisfied.has(r))) {
-          node.data('locked', false);
-          node.removeClass('locked');
-          if (!userData.unlocked_nodes) userData.unlocked_nodes = [];
-          if (!userData.unlocked_nodes.includes(node.id()))
-            userData.unlocked_nodes.push(node.id());
-          satisfied.add(node.id());
+      for (const id of userCompleted) {
+        if (effective.has(id)) continue;
+        const n = cy.$id(id);
+        if (!n || n.empty()) continue;
+        const req = n.data('allRequires') || n.data('requires') || [];
+        if (req.length === 0 || req.every(r => effective.has(r))) {
+          effective.add(id);
           changed = true;
         }
-      });
+      }
     }
+
+    cy.nodes(':not(.region)').forEach(node => {
+      const gated = node.data('gated') !== false; // default true
+      const req = node.data('allRequires') || node.data('requires') || [];
+      const satisfied = effective.has(node.id());
+
+      const shouldLock = gated && req.length > 0 && !req.every(r => effective.has(r));
+      node.data('satisfied', satisfied);
+      node.data('locked', shouldLock);
+      node.toggleClass('completed', satisfied);
+      node.toggleClass('locked', shouldLock);
+    });
+  }
+
+  function applyUserData(userData) {
+    if (!cy) return;
+    recomputeLocks(userData);
+  }
+
+  function setCompleted(nodeId, isComplete) {
+    // Deprecated: completion styling is derived in recomputeLocks(userData).
+    const n = cy?.$id(nodeId);
+    if (n) n.toggleClass('completed', !!isComplete);
+  }
+
+  function tryUnlockDependents(userData) {
+    // Back-compat name: locks are derived solely from completed prerequisites.
+    recomputeLocks(userData);
   }
 
   function getNodeData(nodeId) {
@@ -580,6 +643,7 @@ const GRAPH = (() => {
       layout: { name: 'preset' }, // positions set by runLayout() below
     });
 
+    computeAllRequires();
     runLayout();
     orderNodesWithinChapters(manifest);
     const packedChapters = separateChapters(manifest);
@@ -617,6 +681,7 @@ const GRAPH = (() => {
           'background-color': '#0c1124',
           'border-color': '#3a4060',
           'border-width': 1.5,
+          'border-style': 'dashed',
           'padding': '10px',
           'shape': 'roundrectangle',
           'width': 'label',
@@ -625,6 +690,7 @@ const GRAPH = (() => {
           'min-height': '34px',
           'z-index-compare': 'manual',
           'z-index': 3,   // concept nodes above edges and backdrops
+          'shadow-opacity': 0,
         },
       },
       ...Object.entries(TYPE_COLORS).map(([type, c]) => ({
@@ -656,9 +722,43 @@ const GRAPH = (() => {
           'events': 'yes',
         },
       },
-      { selector: 'node.locked',      style: { 'border-style': 'dashed', 'opacity': 0.58 } },
+      // Unlocked but undone: dashed + "lit"
+      {
+        selector: 'node:not(.region):not(.locked):not(.completed)',
+        style: {
+          'border-width': 2,
+          'shadow-color': '#7ba4f5',
+          'shadow-blur': 12,
+          'shadow-opacity': 0.28,
+          'shadow-offset-x': 0,
+          'shadow-offset-y': 0,
+        },
+      },
+      // Locked: dashed + muted (no light)
+      {
+        selector: 'node.locked',
+        style: {
+          'border-width': 1.5,
+          'opacity': 0.58,
+          'shadow-opacity': 0,
+        },
+      },
       { selector: 'node.unavailable', style: { 'border-color': '#ff9800', 'border-style': 'dashed', 'opacity': 0.45 } },
-      { selector: 'node.completed',   style: { 'border-color': '#34d399', 'border-width': 2 } },
+      // Done: solid + lit
+      {
+        selector: 'node.completed',
+        style: {
+          'border-style': 'solid',
+          'border-color': '#34d399',
+          'border-width': 2.5,
+          'opacity': 1,
+          'shadow-color': '#34d399',
+          'shadow-blur': 14,
+          'shadow-opacity': 0.25,
+          'shadow-offset-x': 0,
+          'shadow-offset-y': 0,
+        },
+      },
       // Edges rendered between backdrops (z:0) and concept nodes (z:2)
       {
         selector: 'edge',

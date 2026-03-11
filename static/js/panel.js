@@ -35,6 +35,7 @@ const PANEL = (() => {
   notesInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
+      if (notesInput.disabled) return;
       const text = notesInput.value.trim();
       if (text) addNote(text);
     }
@@ -70,6 +71,7 @@ const PANEL = (() => {
   }
 
   function renderNotesList() {
+    if (currentNodeData?.locked) editingIdx = -1;
     notesList.innerHTML = '';
     currentNotes.forEach((note, idx) => {
       const item = document.createElement('div');
@@ -101,11 +103,15 @@ const PANEL = (() => {
 
         const actions = document.createElement('div');
         actions.className = 'note-actions';
-        const editBtn   = mkBtn('&#x270F;', 'Edit',   () => startEditNote(idx));
         const copyBtn   = mkBtn('&#x29C9;', 'Copy',   () => navigator.clipboard.writeText(note.text));
-        const deleteBtn = mkBtn('&#x2715;', 'Delete', () => deleteNote(idx));
-        deleteBtn.classList.add('note-delete-btn');
-        actions.append(editBtn, copyBtn, deleteBtn);
+        actions.append(copyBtn);
+        if (!currentNodeData?.locked) {
+          const editBtn   = mkBtn('&#x270F;', 'Edit',   () => startEditNote(idx));
+          const deleteBtn = mkBtn('&#x2715;', 'Delete', () => deleteNote(idx));
+          deleteBtn.classList.add('note-delete-btn');
+          actions.prepend(editBtn);
+          actions.append(deleteBtn);
+        }
         item.append(rendered, actions);
         notesList.appendChild(item);
       }
@@ -122,10 +128,15 @@ const PANEL = (() => {
     return b;
   }
 
-  function startEditNote(idx) { editingIdx = idx; renderNotesList(); }
+  function startEditNote(idx) {
+    if (currentNodeData?.locked) return;
+    editingIdx = idx;
+    renderNotesList();
+  }
   function cancelEditNote()   { editingIdx = -1;  renderNotesList(); }
 
   async function saveEditNote(idx, text) {
+    if (currentNodeData?.locked) return;
     if (!text) return;
     currentNotes[idx] = { ...currentNotes[idx], text, timestamp: new Date().toISOString() };
     editingIdx = -1;
@@ -134,16 +145,29 @@ const PANEL = (() => {
   }
 
   async function deleteNote(idx) {
+    if (currentNodeData?.locked) return;
     currentNotes.splice(idx, 1);
     if (editingIdx >= idx) editingIdx = -1;
 
     // If no notes remain and node was marked complete, unmark it
     if (currentNotes.length === 0 && userDataCache && currentNodeId) {
-      const arr = userDataCache.completed_nodes || [];
+      if (!userDataCache.completed_nodes) userDataCache.completed_nodes = [];
+      const arr = userDataCache.completed_nodes;
       const ci = arr.indexOf(currentNodeId);
       if (ci !== -1) {
         arr.splice(ci, 1);
-        GRAPH.setCompleted(currentNodeId, false);
+        GRAPH.tryUnlockDependents(userDataCache);
+
+        const updated = GRAPH.getNodeData(currentNodeId);
+        if (updated) {
+          currentNodeData = updated;
+          lockIcon.textContent = updated.locked ? '🔒' : '';
+          contentEl.innerHTML = updated.locked
+            ? renderLockedContent(updated, userDataCache)
+            : renderMD(updated.content || '');
+          notesInput.disabled = !!updated.locked;
+          notesInput.placeholder = updated.locked ? 'Locked — complete prerequisites to add notes…' : 'Add a note… (Shift+Enter to save)';
+        }
       }
     }
 
@@ -152,6 +176,7 @@ const PANEL = (() => {
   }
 
   async function addNote(text) {
+    if (currentNodeData?.locked) return;
     currentNotes.push({ text, timestamp: new Date().toISOString() });
     notesInput.value = '';
     inputPreview.innerHTML = '';
@@ -169,26 +194,45 @@ const PANEL = (() => {
   // ── Complete / done ──────────────────────────────────────────────
   function updateCompleteButton() {
     const hasNotes = currentNotes.length > 0;
-    const isDone   = (userDataCache?.completed_nodes || []).includes(currentNodeId);
-    btnComplete.disabled  = !hasNotes;
+    const isDone   = GRAPH.getNodeData(currentNodeId)?.satisfied
+      ?? (userDataCache?.completed_nodes || []).includes(currentNodeId);
+    const isLocked = !!currentNodeData?.locked;
+    btnComplete.disabled  = !hasNotes || isLocked;
     btnComplete.innerHTML = isDone ? '&#x2611; Done' : '&#x2610; Done';
     btnComplete.classList.toggle('is-complete', isDone);
-    btnComplete.title = hasNotes ? (isDone ? 'Mark incomplete' : 'Mark as done') : 'Add a note first';
+    btnComplete.title = isLocked
+      ? 'Complete prerequisites first'
+      : (hasNotes ? (isDone ? 'Mark incomplete' : 'Mark as done') : 'Add a note first');
   }
 
   async function toggleComplete() {
     if (!userDataCache || !currentNodeId) return;
+    if (currentNodeData?.locked) return;
     if (!userDataCache.completed_nodes) userDataCache.completed_nodes = [];
     const arr = userDataCache.completed_nodes;
-    const idx = arr.indexOf(currentNodeId);
-    const markingDone = idx === -1;
+    const isDone = GRAPH.getNodeData(currentNodeId)?.satisfied
+      ?? arr.includes(currentNodeId);
+    const markingDone = !isDone;
 
-    if (markingDone) arr.push(currentNodeId);
-    else arr.splice(idx, 1);
+    if (markingDone) {
+      if (!arr.includes(currentNodeId)) arr.push(currentNodeId);
+    } else {
+      const idx = arr.indexOf(currentNodeId);
+      if (idx !== -1) arr.splice(idx, 1);
+    }
 
-    if (markingDone) GRAPH.tryUnlockDependents(userDataCache);
-    GRAPH.setCompleted(currentNodeId, markingDone);
+    GRAPH.tryUnlockDependents(userDataCache);
     await API.putUserData(currentTreeId, userDataCache);
+    const updated = GRAPH.getNodeData(currentNodeId);
+    if (updated) {
+      currentNodeData = updated;
+      lockIcon.textContent = updated.locked ? '🔒' : '';
+      contentEl.innerHTML = updated.locked
+        ? renderLockedContent(updated, userDataCache)
+        : renderMD(updated.content || '');
+      notesInput.disabled = !!updated.locked;
+      notesInput.placeholder = updated.locked ? 'Locked — complete prerequisites to add notes…' : 'Add a note… (Shift+Enter to save)';
+    }
     updateCompleteButton();
   }
 
@@ -206,12 +250,11 @@ const PANEL = (() => {
 
   // ── Locked content with missing prerequisites ────────────────────
   function renderLockedContent(nodeData, userData) {
-    const satisfied = new Set([
-      ...(userData.completed_nodes || []),
-      ...(userData.unlocked_nodes  || []),
-    ]);
-    // Also count nodes that start unlocked
-    const missing = (nodeData.requires || []).filter(r => !satisfied.has(r));
+    const req = nodeData.allRequires || nodeData.requires || [];
+    const missing = req.filter(r => {
+      const nd = GRAPH.getNodeData(r);
+      return !(nd && nd.satisfied);
+    });
 
     let prereqHtml = '';
     if (missing.length > 0) {
@@ -256,6 +299,8 @@ const PANEL = (() => {
       diffSection.classList.add('hidden');
     }
 
+    notesInput.disabled = !!nodeData.locked;
+    notesInput.placeholder = nodeData.locked ? 'Locked — complete prerequisites to add notes…' : 'Add a note… (Shift+Enter to save)';
     notesInput.value = '';
     inputPreview.innerHTML = '';
     renderNotesList();
