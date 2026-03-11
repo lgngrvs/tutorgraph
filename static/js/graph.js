@@ -108,8 +108,153 @@ const GRAPH = (() => {
     }
   }
 
+  // ── Chapter separation (overview packing) ────────────────────────
+  // Cytoscape layouts don't inherently "pack" disconnected chapter subgraphs,
+  // so chapters can end up on top of each other. After the layout stabilizes,
+  // translate each chapter as a rigid group into a dependency-respecting grid.
+  // Returns a map of chapterId -> { position, w, h } used for backdrop placement.
+  function separateChapters(manifest) {
+    const GAP_X = 140;
+    const GAP_Y = 160;
+    const maxRowW = Math.max(900, (typeof cy.width === 'function' ? cy.width() : 1200) - 160);
+
+    // Build chapter DAG from inter-chapter node edges.
+    const chapterIds = (manifest.chapters || []).map(c => c.id);
+    const idSet = new Set(chapterIds);
+    const adj = new Map(chapterIds.map(id => [id, new Set()]));
+    const indeg = new Map(chapterIds.map(id => [id, 0]));
+
+    for (const edge of manifest.inter_chapter_edges || []) {
+      const src = edge.from.split('.')[0];
+      const tgt = edge.to.split('.')[0];
+      if (src === tgt) continue;
+      if (!idSet.has(src) || !idSet.has(tgt)) continue;
+      if (adj.get(src).has(tgt)) continue;
+      adj.get(src).add(tgt);
+      indeg.set(tgt, (indeg.get(tgt) || 0) + 1);
+    }
+
+    // Kahn topo + longest-path levels (sources=0, dependents increase).
+    const level = new Map(chapterIds.map(id => [id, 0]));
+    const q = [];
+    for (const id of chapterIds) if ((indeg.get(id) || 0) === 0) q.push(id);
+    const topo = [];
+    while (q.length) {
+      const u = q.shift();
+      topo.push(u);
+      for (const v of adj.get(u) || []) {
+        level.set(v, Math.max(level.get(v) || 0, (level.get(u) || 0) + 1));
+        indeg.set(v, (indeg.get(v) || 0) - 1);
+        if ((indeg.get(v) || 0) === 0) q.push(v);
+      }
+    }
+    // If cycle/invalid topo, fall back to manifest order in one level.
+    const hasCycle = topo.length !== chapterIds.length;
+    if (hasCycle) chapterIds.forEach((id, idx) => level.set(id, idx));
+
+    const maxLevel = Math.max(...chapterIds.map(id => level.get(id) || 0), 0);
+    const rows = new Map();
+    for (const id of chapterIds) {
+      const l = level.get(id) || 0;
+      if (!rows.has(l)) rows.set(l, []);
+      rows.get(l).push(id);
+    }
+    for (const ids of rows.values()) ids.sort(); // stable within a level
+
+    const packed = new Map();
+    let cursorX = 0;
+    let cursorY = 0;
+    let rowH = 0;
+
+    // Iterate from most-dependent (highest level) at the top to prereqs at bottom.
+    for (let l = maxLevel; l >= 0; l--) {
+      const row = rows.get(l) || [];
+      if (!row.length) continue;
+
+      // First pass: compute widths/heights for row height.
+      const rowBoxes = row.map(chId => {
+        const chNodes = cy.nodes().filter(n => n.data('chapterId') === chId);
+        if (chNodes.length) {
+          const bb = chNodes.boundingBox({ includeLabels: true });
+          return { chId, w: bb.w, h: bb.h, bb };
+        }
+        return { chId, w: 170, h: 70, bb: null };
+      });
+
+      // Partition this dependency level into centered lines (wrap if needed).
+      const lines = [];
+      let cur = [];
+      let curW = 0;
+      for (const box of rowBoxes) {
+        const addW = (cur.length ? GAP_X : 0) + box.w;
+        if (cur.length && curW + addW > maxRowW) {
+          lines.push(cur);
+          cur = [];
+          curW = 0;
+        }
+        curW += (cur.length ? GAP_X : 0) + box.w;
+        cur.push(box);
+      }
+      if (cur.length) lines.push(cur);
+
+      for (const line of lines) {
+        rowH = Math.max(...line.map(b => b.h), 70);
+        const lineW = line.reduce((sum, b) => sum + b.w, 0) + GAP_X * Math.max(0, line.length - 1);
+        cursorX = -lineW / 2;
+
+        for (const box of line) {
+          const tgtCenter = { x: cursorX + box.w / 2, y: cursorY + rowH / 2 };
+          packed.set(box.chId, { position: tgtCenter, w: box.w, h: box.h });
+
+          if (box.bb) {
+            const curCenter = { x: (box.bb.x1 + box.bb.x2) / 2, y: (box.bb.y1 + box.bb.y2) / 2 };
+            const dx = tgtCenter.x - curCenter.x;
+            const dy = tgtCenter.y - curCenter.y;
+            const chNodes = cy.nodes().filter(n => n.data('chapterId') === box.chId);
+            cy.batch(() => {
+              chNodes.forEach(n => {
+                const p = n.position();
+                n.position({ x: p.x + dx, y: p.y + dy });
+              });
+            });
+          }
+
+          cursorX += box.w + GAP_X;
+        }
+
+        cursorY += rowH + GAP_Y;
+      }
+    }
+
+    // Center the packed chapter layout around the origin so it starts visually centered.
+    const boxes = [...packed.values()];
+    if (boxes.length) {
+      const minX = Math.min(...boxes.map(b => b.position.x - b.w / 2));
+      const maxX = Math.max(...boxes.map(b => b.position.x + b.w / 2));
+      const minY = Math.min(...boxes.map(b => b.position.y - b.h / 2));
+      const maxY = Math.max(...boxes.map(b => b.position.y + b.h / 2));
+
+      const dx = -((minX + maxX) / 2);
+      const dy = -((minY + maxY) / 2);
+
+      if (dx !== 0 || dy !== 0) {
+        cy.batch(() => {
+          cy.nodes().filter(n => n.data('chapterId') != null).forEach(n => {
+            const p = n.position();
+            n.position({ x: p.x + dx, y: p.y + dy });
+          });
+        });
+        for (const v of packed.values()) {
+          v.position = { x: v.position.x + dx, y: v.position.y + dy };
+        }
+      }
+    }
+
+    return packed;
+  }
+
   // ── Backdrops: positioned after layout ───────────────────────────
-  function addBackdrops(manifest, chapters) {
+  function addBackdrops(manifest, chapters, packedChapters) {
     const PAD = 32;
     const backdropIds = new Set();
 
@@ -127,11 +272,18 @@ const GRAPH = (() => {
         w = Math.max(150, bb.w + PAD * 2);
         h = Math.max(70,  bb.h + PAD * 2);
       } else {
-        const allBb  = cy.nodes().length ? cy.nodes().boundingBox() : { x1: 0, y2: 0, w: 400 };
-        const idx    = manifest.chapters.indexOf(chMeta);
-        const stride = (allBb.w + 40) / Math.max(manifest.chapters.length, 1);
-        position = { x: allBb.x1 + stride * idx + stride / 2, y: (allBb.y2 || 0) + 120 };
-        w = 170; h = 70;
+        const packed = packedChapters?.get(chMeta.id);
+        if (packed) {
+          position = packed.position;
+          w = Math.max(170, packed.w + PAD * 2);
+          h = Math.max(70,  packed.h + PAD * 2);
+        } else {
+          const allBb  = cy.nodes().length ? cy.nodes().boundingBox() : { x1: 0, y2: 0, w: 400 };
+          const idx    = manifest.chapters.indexOf(chMeta);
+          const stride = (allBb.w + 40) / Math.max(manifest.chapters.length, 1);
+          position = { x: allBb.x1 + stride * idx + stride / 2, y: (allBb.y2 || 0) + 120 };
+          w = 170; h = 70;
+        }
       }
 
       cy.add({ group: 'nodes',
@@ -171,6 +323,14 @@ const GRAPH = (() => {
     cy.nodes().forEach(n => {
       n.style('display', (n.data('layer') ?? 0) <= lod ? 'element' : 'none');
     });
+
+    // Keep chapter boxes strong in overview, but lighter when showing edges/nodes
+    // so edges remain readable through the region fill.
+    cy.nodes('node.region').style({
+      'background-color': lod === 0 ? 'rgba(8, 15, 40, 0.44)' : 'rgba(8, 15, 40, 0.14)',
+      'border-color':     lod === 0 ? 'rgba(55, 110, 210, 0.20)' : 'rgba(55, 110, 210, 0.26)',
+    });
+
     cy.edges('.backdrop-edge').style('display', lod === 0 ? 'element' : 'none');
     cy.edges(':not(.backdrop-edge)').forEach(e => {
       const s = cy.$id(e.data('source'));
@@ -326,8 +486,9 @@ const GRAPH = (() => {
     });
 
     runLayout();
+    const packedChapters = separateChapters(manifest);
     applyUserData(userData);
-    addBackdrops(manifest, chapters);
+    addBackdrops(manifest, chapters, packedChapters);
     setupTrackpad();
     setupBackdropDrag();
     applyLod(0);
@@ -393,7 +554,7 @@ const GRAPH = (() => {
           'text-background-padding': '4px',
           'text-background-shape': 'roundrectangle',
           'shape': 'roundrectangle',
-          'z-index': 0,   // behind edges and concept nodes
+          'z-index': 0,   // behind edges and concept nodes (edges are always under nodes, so keep fill translucent)
           'events': 'yes',
         },
       },
